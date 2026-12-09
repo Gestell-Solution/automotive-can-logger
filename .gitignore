@@ -1,0 +1,65 @@
+# ---------------------------------------------------------------
+# ESP-IDF build output and generated files
+# ---------------------------------------------------------------
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+.espressif/
+*.map
+*.elf
+*.bin
+
+# ---------------------------------------------------------------
+# Secrets and local configuration (never commit)
+# ---------------------------------------------------------------
+secrets.h
+config_local.h
+*.local.h
+.env
+.env.*
+*.pem
+*.key
+
+# ---------------------------------------------------------------
+# Captured data (CAN logs can contain sensitive vehicle data)
+# ---------------------------------------------------------------
+captures/
+logs/
+*.log
+*.asc
+*.trc
+dashboard/**/*.csv
+
+# ---------------------------------------------------------------
+# Python (dashboard)
+# ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# ---------------------------------------------------------------
+# Unit tests built on the PC
+# ---------------------------------------------------------------
+firmware/Test/unit/build/
+firmware/Test/unit/out/
+
+# ---------------------------------------------------------------
+# IDE and editor
+# ---------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*~
+
+# ---------------------------------------------------------------
+# OS files
+# ---------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini

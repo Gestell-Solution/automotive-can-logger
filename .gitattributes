@@ -1,0 +1,32 @@
+# Normalize line endings
+* text=auto
+
+# Source and text files
+*.c      text eol=lf
+*.h      text eol=lf
+*.cpp    text eol=lf
+*.py     text eol=lf
+*.md     text eol=lf
+*.txt    text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.json   text eol=lf
+*.cmake  text eol=lf
+CMakeLists.txt text eol=lf
+sdkconfig.defaults text eol=lf
+*.sh     text eol=lf
+
+# Windows scripts
+*.bat    text eol=crlf
+*.cmd    text eol=crlf
+
+# Binary files
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.pdf    binary
+*.zip    binary
+
+# Hide generated files from language statistics
+docs/**  linguist-documentation

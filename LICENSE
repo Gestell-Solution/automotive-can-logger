@@ -1,0 +1,41 @@
+Gestell Proprietary License
+
+Copyright (c) 2026 Gestell. All rights reserved.
+
+This software, firmware, tools, and documentation (collectively, the
+"Software") are the confidential and proprietary property of Gestell.
+
+1. No License Granted
+   No right or license to use, copy, modify, merge, publish, distribute,
+   sublicense, sell, or create derivative works of the Software is granted
+   except with the prior written permission of Gestell.
+
+2. Restrictions
+   Unless Gestell has agreed otherwise in writing, you may not:
+   (a) copy or redistribute the Software, in whole or in part;
+   (b) disclose the Software to any third party;
+   (c) reverse engineer, decompile, or disassemble any compiled form of
+       the Software, except where applicable law prohibits this restriction;
+   (d) remove or alter any copyright or proprietary notices.
+
+3. Evaluation Access
+   Where Gestell grants read access to this repository for evaluation, that
+   access is limited to internal review and does not include any right to
+   use the Software in a product or service.
+
+4. Third-Party Components
+   The Software may depend on third-party components (for example ESP-IDF),
+   which remain under their own licenses. Those licenses are not changed by
+   this document.
+
+5. Disclaimer of Warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+6. Limitation of Liability
+   IN NO EVENT SHALL GESTELL BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+   LIABILITY ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR ITS
+   USE, INCLUDING DAMAGE TO VEHICLES, ECUs, OR OTHER EQUIPMENT.
+
+For licensing inquiries, contact Gestell.

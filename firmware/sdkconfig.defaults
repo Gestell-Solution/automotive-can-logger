@@ -1,0 +1,3 @@
+# Project defaults. Machine-specific settings go in sdkconfig (ignored by Git).
+CONFIG_IDF_TARGET="esp32"
+CONFIG_FREERTOS_HZ=1000
