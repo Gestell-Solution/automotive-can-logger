@@ -4,7 +4,7 @@
 
 This guide explains how to set up and operate the CAN logger.
 
-> ⚠️ The firmware and dashboard are not implemented yet. This guide describes the intended workflow and will be finalized with Phases 1 to 3.
+> 💡 **Status:** The **Dashboard** is implemented and testable today via its built-in DBC simulator and CSV/ASC/BLF playback. The **ESP32 firmware** is in Phase 0 scaffold and will be built in Phase 4.
 
 ---
 
@@ -24,7 +24,7 @@ This guide explains how to set up and operate the CAN logger.
 
 | Item | Notes |
 |---|---|
-| ESP-IDF v5.x | Installed and exported in your shell |
+| ESP-IDF `v6.1.1` | Installed and exported in your shell |
 | ESP32 board with TWAI | See [BOM](../hardware/bom.md) |
 | 3.3 V CAN transceiver | SN65HVD230 or equivalent |
 | Second CAN node | Sends periodic frames for the bench |
@@ -65,7 +65,7 @@ Use the standard ESP-IDF workflow on the `firmware/` project: set the target to 
 
 ## 🖥️ Running the Dashboard
 
-Start the dashboard from [dashboard/README.md](../dashboard/README.md). Select the serial port and baud rate. The dashboard shows frames live and writes a CSV file.
+Start the dashboard from [dashboard/README.md](../dashboard/README.md) (either via the Python backend script in development, or by launching the standalone packaged executable for end-user/team delivery, which starts the local server and opens the Web UI in your browser). Select the serial port and baud rate. The dashboard shows frames live and writes a CSV file.
 
 ---
 

@@ -63,12 +63,12 @@ APP never includes ESP-IDF headers. Lower layers report upward through callbacks
 
 | Item | Note |
 |---|---|
-| Framework | ESP-IDF v5.x. Exact release to be pinned after first bring-up. |
+| Framework | ESP-IDF `v6.1.1` (pinned) |
 | Target | ESP32 |
 | Components | Each folder under `Src/components` is an ESP-IDF component with its own `CMakeLists.txt` and explicit `REQUIRES` |
 | Placeholders | Components have no source files yet. Add them to each component's `CMakeLists.txt` as they are written. |
 
-> ⚠️ Verify the skeleton builds with your ESP-IDF version at the start of Phase 1.
+> ⚠️ Verify the skeleton builds with ESP-IDF `v6.1.1` at the start of Phase 4.
 
 ---
 

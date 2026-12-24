@@ -60,8 +60,14 @@ firmware/Test/unit/out/
 /firmware/Src/esp-automotive-can-logger/.vscode/*
 
 # ---------------------------------------------------------------
+# Internal / unreleased Version 2 planning (kept local, excluded from V1 repo)
+# ---------------------------------------------------------------
+.internal/
+
+# ---------------------------------------------------------------
 # OS files
 # ---------------------------------------------------------------
 .DS_Store
 Thumbs.db
 desktop.ini
+.vscode

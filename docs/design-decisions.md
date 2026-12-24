@@ -25,11 +25,12 @@ This document records the main decisions, why they were made, and what is still 
 | D-05 | Layered MCAL / HAL / APP as ESP-IDF components | Build-time enforcement of dependency rules | Agreed |
 | D-06 | Pins only in the `config` component | One place to change hardware mapping | Agreed |
 | D-07 | Unit tests on the PC with Unity and mocks | Fast feedback without hardware | Agreed |
-| D-08 | CSV is written by the dashboard on the laptop | Simple. Keeps SD card and filesystem out of the first version. | Proposed |
-| D-09 | Text serial protocol in version 1 | Easy to debug by eye. Binary protocol is a roadmap item. | Proposed |
+| D-08 | CSV is written by the dashboard on the laptop | Simple. Keeps on-device storage and filesystems out of Product V1. | Proposed |
+| D-09 | Text serial protocol in Product V1 | Easy to debug by eye. Binary framing remains an optimization option if UART saturates. | Proposed |
 | D-10 | Software timestamp from a microsecond timer | TWAI has no hardware timestamp | Proposed |
 | D-11 | Normal mode on the bench, listen-only on real buses | See below | Proposed |
 | D-12 | No Service layer yet | Nothing needs it in the first version | Open |
+| D-13 | Dashboard uses a Python backend + Web UI | Python handles serial reading (`pyserial`), parsing, and direct CSV writing; Web UI handles the live view in the browser; packaged as a standalone executable (`PyInstaller`) for zero-install team delivery | Agreed |
 
 ### D-11: CAN mode
 
@@ -61,6 +62,5 @@ This document records the main decisions, why they were made, and what is still 
 |---|---|
 | 1 | Default bitrate for the first demo (125 / 250 / 500 kbit/s)? |
 | 2 | Exact ESP32 board and USB-UART bridge to use? |
-| 3 | Pin ESP-IDF to a specific v5.x release after the first bring-up? |
-| 4 | Is on-device SD logging needed in the first customer-facing demo? |
-| 5 | Dashboard technology (Python tool or web UI)? |
+| 3 | ESP-IDF version | **Resolved:** Pinned to **ESP-IDF `v6.1.1`**. |
+| 4 | Should live `C,SET,...` serial commands (bitrate, mode, filter) be enabled in Product V1 or kept compile-time in `config` first? |

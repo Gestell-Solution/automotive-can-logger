@@ -84,8 +84,21 @@ SN65HVD230 (8-pin package):
 
 | Function | Proposed GPIO | Notes |
 |---|---|---|
-| Status LED | GPIO 2 | Onboard LED on many boards. Varies by board. |
+| Status / CAN RX LED | GPIO 2 | Onboard LED on many DevKits; CAN RX activity indicator |
+| Error LED | GPIO 4 | Bus error / drop indicator |
 | Serial link | UART0 (USB bridge) | Uses the board's USB-UART bridge |
+
+---
+
+## 🔌 DB9 (`CiA 102`) User Connector Mapping
+
+For enclosed bench units, the external DB9-M CAN connector follows the standard **CiA 102** pinout:
+
+| DB9 Pin | Signal | Notes |
+|---|---|---|
+| `Pin 2` | `CAN-L` | Dominant low |
+| `Pin 7` | `CAN-H` | Dominant high |
+| `Pin 3` | `GND` | Common signal ground |
 
 ---
 

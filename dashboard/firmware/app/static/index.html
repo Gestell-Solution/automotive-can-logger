@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Gestell CAN Logger Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="/static/gestell-logo.png" alt="Gestell">
+      <div>
+        <b>CAN Logger</b>
+        <small>ESP32 automotive bus monitor &amp; DBC analyzer</small>
+      </div>
+      <div id="status" role="status"><i></i><span>Connecting...</span></div>
+    </div>
+    <nav>
+      <a href="#live">Live frames</a>
+      <a href="#ids">By ID</a>
+      <a href="#dbc">Signals &amp; DBC</a>
+      <a href="#graphs">Graphs</a>
+      <a href="#rules">Rules &amp; Events <span id="events-badge" class="nav-badge" hidden>0</span></a>
+      <a href="#bus">Bus health</a>
+      <a href="#reports">Reports &amp; Tests</a>
+      <a href="#setup">Settings</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="bar" role="toolbar" aria-label="Logger controls">
+      <div class="ctrl-group">
+        <div class="combo">
+          <select id="src" aria-label="Data source">
+            <option value="sim">Simulated stream</option>
+          </select>
+          <button id="refresh-ports" type="button" class="icon-btn" title="Refresh serial ports" aria-label="Refresh serial ports">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+          </button>
+        </div>
+        <button id="conn" type="button">Disconnect</button>
+      </div>
+
+      <span class="bar-sep" aria-hidden="true"></span>
+
+      <div class="ctrl-group">
+        <div class="seg" role="group" aria-label="CAN mode">
+          <button type="button" data-m="NORMAL">Normal</button>
+          <button type="button" data-m="LISTEN_ONLY">Listen-only</button>
+        </div>
+        <div class="seg" role="group" aria-label="Display format">
+          <button type="button" data-view="physical" aria-pressed="true" title="Show DBC physical values &amp; enums">Physical</button>
+          <button type="button" data-view="raw" aria-pressed="false" title="Show raw hex bytes &amp; raw integers">Raw</button>
+          <button type="button" data-view="both" aria-pressed="false" title="Show both decoded signals and raw hex">Both</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group ctrl-actions">
+        <button id="rec" type="button">Record CSV</button>
+        <button id="pause" type="button">Pause view</button>
+        <button id="clear" type="button" class="ghost" title="Clear frames and counters">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <path d="M10 11v6M14 11v6"/>
+          </svg>
+          <span>Clear</span>
+        </button>
+        <button id="theme" type="button" class="ghost" title="Toggle light/dark theme">Theme</button>
+      </div>
+    </div>
+
+    <div id="banner" class="note">
+      <b id="banner-title">Demo data.</b>
+      <span id="banner-body">Nothing here comes from a real device or capture.</span>
+      <span id="dbc-pill" class="dbc-pill">DBC: none</span>
+      <span id="msg" role="status"></span>
+    </div>
+
+    <div id="playback-bar" class="pane playback-bar" hidden>
+      <div class="row" style="justify-content:space-between;gap:12px">
+        <div class="row" style="gap:8px">
+          <span class="tag EXT" id="pb-mode-tag">PLAYBACK</span>
+          <b id="pb-file">-</b>
+          <span id="pb-progress" class="load-meta">0 / 0 (0%)</span>
+        </div>
+        <div class="row" style="gap:6px">
+          <button id="pb-step-back" type="button" class="ghost" title="Step back 1 frame">◀ Step</button>
+          <button id="pb-toggle" type="button" class="pri">Pause</button>
+          <button id="pb-step-next" type="button" class="ghost" title="Step forward 1 frame">Step ▶</button>
+          <button id="pb-restart" type="button" class="ghost">Restart</button>
+          <button id="pb-loop" type="button" class="ghost" aria-pressed="false" title="Loop playback">Loop</button>
+          <select id="pb-speed" aria-label="Replay speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="5">5×</option>
+            <option value="10">10×</option>
+          </select>
+          <input id="pb-jump-ms" type="number" min="0" step="10" placeholder="Jump ms" class="pb-jump" aria-label="Jump to relative milliseconds">
+          <button id="pb-jump-btn" type="button" class="ghost">Go</button>
+          <button id="pb-exit" type="button" class="ghost">Exit</button>
+        </div>
+      </div>
+      <input id="pb-seek" type="range" min="0" max="0" value="0" class="pb-seek" aria-label="Seek timeline">
+    </div>
+
+    <div class="pane load-pane">
+      <div class="row" style="justify-content:space-between;gap:12px">
+        <div>
+          <b>Serial link load</b>
+          <span id="bus-load-inline" class="dbc-pill" title="Estimated Classical CAN bus utilization">Est. Bus Load: 0%</span>
+        </div>
+        <span id="load" class="load-meta">0% of about 1772 frames/s</span>
+      </div>
+      <div class="meter"><i id="bar"></i></div>
+    </div>
+
+    <section id="live">
+      <div class="pane stats">
+        <div><b id="tot">0</b><span>Frames received</span></div>
+        <div><b id="fps">0</b><span>Frames per second</span></div>
+        <div><b id="drop">0</b><span>Dropped</span></div>
+        <div><b id="filt">0</b><span>Filtered out</span></div>
+        <div><b id="viol">0</b><span>Timing violations</span></div>
+        <div><b id="csv">0</b><span>CSV rows</span></div>
+      </div>
+
+      <div id="live-split" class="live-grid">
+        <div class="pane">
+          <div class="row pane-head">
+            <div class="row" style="gap:10px">
+              <h2 style="margin:0">Live frames</h2>
+              <span class="hint">Click a frame to inspect</span>
+              <span id="rec-file" class="rec-badge" hidden></span>
+            </div>
+            <div class="row" style="gap:8px">
+              <div class="search-wrap">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input id="find" placeholder="Show only ID, e.g. 123" aria-label="Show only ID">
+              </div>
+              <button id="toggle-adv-filter" type="button" class="ghost" aria-expanded="false">Filters</button>
+              <div class="combo">
+                <select id="export-fmt" aria-label="Export format">
+                  <option value="csv">CSV</option>
+                  <option value="asc">ASC</option>
+                  <option value="blf">BLF</option>
+                </select>
+                <button id="export-btn" type="button" class="ghost" title="Export matching buffered frames">Export</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="adv-filter-bar" class="adv-filter" hidden>
+            <div class="adv-grid">
+              <label>ID Type
+                <select id="af-id-type">
+                  <option value="ALL">All (STD + EXT)</option>
+                  <option value="STD">Standard (11-bit)</option>
+                  <option value="EXT">Extended (29-bit)</option>
+                </select>
+              </label>
+              <label>Data Change
+                <select id="af-change">
+                  <option value="ALL">All frames</option>
+                  <option value="CHANGED">Changed data only</option>
+                  <option value="UNCHANGED">Unchanged data only</option>
+                </select>
+              </label>
+              <label>Payload Pattern (hex)
+                <input id="af-payload" placeholder="e.g. 10 ?? 2D">
+              </label>
+              <label>Signal Name
+                <input id="af-sig-name" placeholder="e.g. EngineRPM">
+              </label>
+              <label>Condition
+                <div class="row" style="gap:6px;flex-wrap:nowrap">
+                  <select id="af-sig-op" style="width:92px">
+                    <option value=">">&gt;</option>
+                    <option value=">=">&gt;=</option>
+                    <option value="<">&lt;</option>
+                    <option value="<=">&lt;=</option>
+                    <option value="==">==</option>
+                    <option value="!=">!=</option>
+                    <option value="contains">contains</option>
+                  </select>
+                  <input id="af-sig-val" placeholder="Value">
+                </div>
+              </label>
+              <label>Time Range (ms)
+                <div class="row" style="gap:6px;flex-wrap:nowrap">
+                  <input id="af-tmin" type="number" placeholder="Min">
+                  <input id="af-tmax" type="number" placeholder="Max">
+                </div>
+              </label>
+            </div>
+            <div class="row adv-actions">
+              <select id="af-preset-select" aria-label="Filter presets">
+                <option value="">Saved presets...</option>
+              </select>
+              <button id="af-save-preset" type="button" class="ghost">Save preset</button>
+              <button id="af-del-preset" type="button" class="ghost">Delete preset</button>
+              <span style="flex:1"></span>
+              <button id="af-search-history" type="button" class="pri">Search buffer (2000)</button>
+              <button id="af-reset" type="button" class="ghost">Reset</button>
+            </div>
+            <div id="af-search-banner" class="hint" hidden></div>
+          </div>
+
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time (ms)</th>
+                  <th>CAN ID</th>
+                  <th>Type</th>
+                  <th>DLC</th>
+                  <th id="frames-data-col">Signals / Data</th>
+                </tr>
+              </thead>
+              <tbody id="frames"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside id="inspector" class="pane inspector" aria-label="Frame details" hidden>
+          <div class="insp-head">
+            <div class="insp-title">
+              <div class="row" style="gap:8px;align-items:baseline">
+                <b id="insp-id" class="insp-id">0x123</b>
+                <span id="insp-tags"></span>
+              </div>
+              <small id="insp-msg-name" class="hint"></small>
+            </div>
+            <div class="insp-head-btns">
+              <button id="insp-prev" type="button" class="icon-pill ghost" title="Previous frame with same CAN ID" aria-label="Previous frame">◀</button>
+              <button id="insp-next" type="button" class="icon-pill ghost" title="Next frame with same CAN ID" aria-label="Next frame">▶</button>
+              <button id="insp-follow" type="button" class="pill-btn ghost" aria-pressed="false" title="Auto-update when a new frame with this ID arrives">Follow</button>
+              <button id="insp-close" type="button" class="icon-pill ghost" title="Close inspector (Esc)" aria-label="Close inspector">×</button>
+            </div>
+          </div>
+
+          <div class="insp-utils">
+            <button id="insp-filter" type="button" class="pill-btn ghost" title="Filter Live frames to this CAN ID">Filter ID</button>
+            <button id="insp-set-a" type="button" class="pill-btn ghost" title="Mark this frame as Frame A for comparison">Set A</button>
+            <button id="insp-cmp-b" type="button" class="pill-btn ghost" disabled title="Compare marked Frame A with this frame">Compare w/ A</button>
+            <button id="insp-copy" type="button" class="pill-btn ghost" title="Copy raw serial record">Copy raw</button>
+          </div>
+
+          <div class="seg insp-tabs" role="tablist" aria-label="Inspector sections">
+            <button type="button" role="tab" data-it="overview" aria-selected="true">Overview</button>
+            <button type="button" role="tab" data-it="bytes" aria-selected="false">Bytes &amp; Bits</button>
+            <button type="button" role="tab" data-it="timing" aria-selected="false">Timing</button>
+          </div>
+
+          <div data-ip="overview" class="insp-pane">
+            <div class="insp-kv">
+              <div><span>Timestamp</span><b id="insp-ts">-</b></div>
+              <div><span>Period (Δt)</span><b id="insp-dt">-</b></div>
+              <div><span>ID (Decimal)</span><b id="insp-dec">-</b></div>
+              <div><span>DLC / Count</span><b id="insp-dlc">-</b></div>
+            </div>
+
+            <div id="insp-signals-wrap" class="insp-block" hidden>
+              <span class="insp-label">Decoded signals</span>
+              <div id="insp-signals" class="insp-sig-grid"></div>
+            </div>
+
+            <div class="insp-block">
+              <span class="insp-label">Payload &amp; raw line</span>
+              <div id="insp-hex-pills" class="insp-hex-pills"></div>
+              <pre id="insp-raw" class="insp-raw">-</pre>
+            </div>
+          </div>
+
+          <div data-ip="bytes" class="insp-pane" hidden>
+            <div class="insp-block">
+              <span class="insp-label">Identifier bits</span>
+              <code id="insp-id-bin" class="insp-bin">-</code>
+            </div>
+
+            <div class="insp-block">
+              <span class="insp-label">Byte breakdown (highlighted changed)</span>
+              <table class="insp-bytes">
+                <thead>
+                  <tr>
+                    <th>Byte</th>
+                    <th>Hex</th>
+                    <th>Dec</th>
+                    <th>Binary</th>
+                    <th>ASCII</th>
+                  </tr>
+                </thead>
+                <tbody id="insp-bytes-body"></tbody>
+              </table>
+            </div>
+
+            <div id="insp-bit-wrap" class="insp-block">
+              <span class="insp-label">Bit activity heatmap (hover cells for count)</span>
+              <div id="insp-bit-grid" class="bit-grid"></div>
+            </div>
+
+            <div id="insp-multi-wrap" class="insp-block" hidden>
+              <span class="insp-label">Multi-byte (from B0)</span>
+              <div id="insp-multi" class="insp-kv"></div>
+            </div>
+          </div>
+
+          <div data-ip="timing" class="insp-pane" hidden>
+            <div id="insp-timing-wrap" class="insp-block">
+              <span class="insp-label">Period &amp; missing-frame status</span>
+              <div id="insp-timing-kv" class="insp-kv"></div>
+            </div>
+
+            <div id="insp-history-wrap" class="insp-block">
+              <span class="insp-label">Recent frames for this ID</span>
+              <div class="insp-hist-scroll">
+                <table class="insp-bytes">
+                  <thead>
+                    <tr>
+                      <th>Time (ms)</th>
+                      <th>Δt</th>
+                      <th>Data</th>
+                    </tr>
+                  </thead>
+                  <tbody id="insp-history-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div id="compare-pane" class="pane" hidden>
+        <div class="row pane-head">
+          <div>
+            <h2 style="margin:0">Frame Comparison (A vs B)</h2>
+            <span id="cmp-summary" class="hint">Select Frame A and Compare w/ A in the Inspector.</span>
+          </div>
+          <button id="cmp-close" type="button" class="ghost">Close comparison</button>
+        </div>
+        <div class="compare-grid">
+          <div>
+            <span class="insp-label">Byte &amp; Bit Differences</span>
+            <table>
+              <thead>
+                <tr>
+                  <th>Byte</th>
+                  <th>Frame A</th>
+                  <th>Frame B</th>
+                  <th>XOR</th>
+                  <th>Changed Bits (b7→b0)</th>
+                </tr>
+              </thead>
+              <tbody id="cmp-bytes-body"></tbody>
+            </table>
+          </div>
+          <div>
+            <span class="insp-label">Decoded Signal Differences</span>
+            <table>
+              <thead>
+                <tr>
+                  <th>Signal</th>
+                  <th>Frame A</th>
+                  <th>Frame B</th>
+                  <th>Δ Physical</th>
+                </tr>
+              </thead>
+              <tbody id="cmp-signals-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ids" hidden>
+      <div class="pane">
+        <h2>By ID — Byte Changes, Timing &amp; Missing Frame Detection</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>CAN ID</th>
+              <th>Message</th>
+              <th>Count</th>
+              <th>Cadence</th>
+              <th>Exp / Avg (ms)</th>
+              <th>Jitter (ms)</th>
+              <th>Bus %</th>
+              <th>Status</th>
+              <th>Last seen (ms)</th>
+              <th>Last data / Decoded signals</th>
+            </tr>
+          </thead>
+          <tbody id="per"></tbody>
+        </table>
+      </div>
+
+      <div class="pane">
+        <h2>Recent Timing Violations</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Time (ms)</th>
+              <th>CAN ID</th>
+              <th>Expected (ms)</th>
+              <th>Actual (ms)</th>
+              <th>Est. Missed</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody id="violations-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="dbc" hidden>
+      <div class="pane">
+        <div class="row pane-head">
+          <div>
+            <h2 style="margin:0">DBC Database</h2>
+            <span id="dbc-status" class="hint">No DBC loaded.</span>
+          </div>
+          <div class="row" style="gap:8px">
+            <input id="dbc-file-input" type="file" accept=".dbc" hidden>
+            <button id="dbc-upload-btn" type="button" class="pri">Import .dbc</button>
+            <button id="dbc-demo-btn" type="button" class="ghost">Load Demo DBC</button>
+            <button id="dbc-clear-btn" type="button" class="ghost">Unload DBC</button>
+          </div>
+        </div>
+        <div class="stats" style="padding:0">
+          <div><b id="dbc-msg-count">0</b><span>Messages</span></div>
+          <div><b id="dbc-sig-count">0</b><span>Signals</span></div>
+          <div><b id="dbc-active-sigs">0</b><span>Decoded live</span></div>
+          <div><b id="dbc-view-mode">Physical</b><span>Display mode</span></div>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="row pane-head">
+          <h2 style="margin:0">Live Decoded Signals</h2>
+          <div class="search-wrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input id="sig-find" placeholder="Filter signal or message..." aria-label="Filter signals">
+          </div>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Message</th>
+                <th>Signal</th>
+                <th>CAN ID</th>
+                <th>Value</th>
+                <th>Min / Max</th>
+                <th>Count</th>
+                <th>Last seen (ms)</th>
+              </tr>
+            </thead>
+            <tbody id="signals-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="pane">
+        <h2>DBC Signal Catalog (Bit Layout &amp; Scaling)</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Message (ID)</th>
+                <th>Signal</th>
+                <th>Start | Len</th>
+                <th>Endian / Sign</th>
+                <th>Factor, Offset</th>
+                <th>Range &amp; Unit</th>
+                <th>Mux / Choices</th>
+              </tr>
+            </thead>
+            <tbody id="dbc-catalog-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="graphs" hidden>
+      <div class="pane">
+        <div class="row pane-head">
+          <div>
+            <h2 style="margin:0">Live &amp; Multi-Signal Plot</h2>
+            <span class="hint">Wheel to zoom · Drag to pan · Hover for cursor values</span>
+          </div>
+          <div class="row" style="gap:8px">
+            <div class="seg" role="group" aria-label="Time window">
+              <button type="button" data-win="10" aria-pressed="false">10s</button>
+              <button type="button" data-win="30" aria-pressed="true">30s</button>
+              <button type="button" data-win="60" aria-pressed="false">60s</button>
+              <button type="button" data-win="0" aria-pressed="false">All</button>
+            </div>
+            <button id="graph-reset-zoom" type="button" class="ghost">Reset zoom</button>
+          </div>
+        </div>
+
+        <div id="graph-sig-chips" class="graph-chips"></div>
+
+        <div class="canvas-box">
+          <canvas id="sig-canvas" height="280"></canvas>
+          <div id="sig-cursor" class="cursor-readout">Move cursor over chart to inspect values</div>
+        </div>
+
+        <table style="margin-top:12px">
+          <thead>
+            <tr>
+              <th>Signal</th>
+              <th>Current</th>
+              <th>Min</th>
+              <th>Average</th>
+              <th>Max</th>
+              <th>Samples</th>
+            </tr>
+          </thead>
+          <tbody id="graph-sig-stats"></tbody>
+        </table>
+      </div>
+
+      <div class="form" style="margin-top:16px">
+        <div class="pane">
+          <div class="row pane-head">
+            <div>
+              <h2 style="margin:0">Estimated Bus Load &amp; Rate</h2>
+              <span id="busload-note" class="hint">Classical CAN wire-bit estimate</span>
+            </div>
+            <b id="busload-pct" class="insp-id">0%</b>
+          </div>
+          <div class="canvas-box">
+            <canvas id="bus-canvas" height="210"></canvas>
+            <div id="bus-cursor" class="cursor-readout">Hover to inspect Bus Load % &amp; FPS</div>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="row pane-head">
+            <div>
+              <h2 style="margin:0">CAN ID Frequency</h2>
+              <span class="hint">Frames/sec over sliding 1s window</span>
+            </div>
+          </div>
+          <div class="canvas-box">
+            <canvas id="freq-canvas" height="210"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="rules" hidden>
+      <div class="form" style="margin-top:12px">
+        <div class="pane">
+          <h2>Create Automation Rule</h2>
+          <label>Rule Name
+            <input id="rule-name" placeholder="e.g. Over-RPM Warning">
+          </label>
+          <label>Rule Type
+            <select id="rule-type">
+              <option value="SIGNAL_THRESHOLD">Signal Threshold</option>
+              <option value="SIGNAL_TIMEOUT">Signal Timeout</option>
+              <option value="ID_TIMEOUT">CAN ID Timeout</option>
+              <option value="UNEXPECTED_ID">Unexpected CAN ID</option>
+              <option value="BUS_SILENCE">Bus Silence</option>
+            </select>
+          </label>
+          <div class="row" style="gap:8px">
+            <label style="flex:1">Signal / CAN ID
+              <input id="rule-target" placeholder="EngineRPM or 0x123">
+            </label>
+            <label style="width:90px">Op
+              <select id="rule-op">
+                <option value=">">&gt;</option>
+                <option value=">=">&gt;=</option>
+                <option value="<">&lt;</option>
+                <option value="<=">&lt;=</option>
+                <option value="==">==</option>
+                <option value="!=">!=</option>
+              </select>
+            </label>
+            <label style="width:120px">Value / ms
+              <input id="rule-val" type="number" step="any" value="5000">
+            </label>
+          </div>
+          <div class="row" style="gap:8px">
+            <label style="flex:1">Severity
+              <select id="rule-sev">
+                <option value="INFO">INFO</option>
+                <option value="WARN" selected>WARN</option>
+                <option value="CRITICAL">CRITICAL</option>
+              </select>
+            </label>
+            <button id="rule-add-btn" type="button" class="pri" style="margin-top:12px">Add Rule</button>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="row pane-head">
+            <h2 style="margin:0">Event Markers</h2>
+            <button id="events-clear-btn" type="button" class="ghost">Clear Log</button>
+          </div>
+          <label>Bookmark / Annotation Label
+            <div class="row" style="gap:8px;margin-top:4px">
+              <input id="marker-label" placeholder="e.g. Throttle step test started" style="flex:1">
+              <button id="marker-add-btn" type="button" class="pri">Add Marker</button>
+            </div>
+          </label>
+          <small class="hint">Manual markers and automatic rule/bus alerts appear together in the Events Timeline below.</small>
+        </div>
+      </div>
+
+      <div class="pane">
+        <h2>Active Rules</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Severity</th>
+              <th>Condition</th>
+              <th>Triggers</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="rules-body"></tbody>
+        </table>
+      </div>
+
+      <div class="pane">
+        <h2>Alerts &amp; Events Timeline</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Stream (ms)</th>
+                <th>Category</th>
+                <th>Severity</th>
+                <th>Event</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="events-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="bus" hidden>
+      <div class="pane stats">
+        <div><b id="state">STOPPED</b><span>Bus state</span></div>
+        <div><b id="tec">0</b><span>TX error counter</span></div>
+        <div><b id="rec-err">0</b><span>RX error counter</span></div>
+        <div><b id="bus-err">0</b><span>Bus errors</span></div>
+        <div><b id="rx-miss">0</b><span>RX missed</span></div>
+        <div><b id="rx-ovr">0</b><span>RX overrun</span></div>
+      </div>
+
+      <div class="form" style="margin-top:16px">
+        <div class="pane">
+          <div class="row pane-head">
+            <div>
+              <h2 style="margin:0">Error History &amp; TEC/REC Timeline</h2>
+              <span class="hint">Tracks reported error counters &amp; bus states (note: ESP32 reports counters, not raw error frames)</span>
+            </div>
+          </div>
+          <div class="canvas-box">
+            <canvas id="err-canvas" height="200"></canvas>
+            <div id="err-cursor" class="cursor-readout">TEC (blue) · REC (orange) · Bus Errors Δ (red)</div>
+          </div>
+        </div>
+
+        <div class="pane">
+          <h2>Per-ID Bus Contribution</h2>
+          <div class="scroll" style="max-height:245px">
+            <table>
+              <thead>
+                <tr>
+                  <th>CAN ID</th>
+                  <th>Recent %</th>
+                  <th>Session %</th>
+                  <th>Share</th>
+                </tr>
+              </thead>
+              <tbody id="bus-contrib-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="pane">
+        <h2>Bus State Transitions &amp; Recovery History</h2>
+        <div class="scroll" style="max-height:220px">
+          <table>
+            <thead>
+              <tr>
+                <th>Time (ms)</th>
+                <th>Transition</th>
+                <th>TEC</th>
+                <th>REC</th>
+                <th>Bus Errors</th>
+              </tr>
+            </thead>
+            <tbody id="bus-trans-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="pane">
+        <h2>Device &amp; Protocol Info</h2>
+        <div class="stats">
+          <div><b id="info-src">-</b><span>Source type</span></div>
+          <div><b id="info-proto">-</b><span>Protocol version</span></div>
+          <div><b id="info-fw">-</b><span>Firmware version</span></div>
+          <div><b id="info-std">0</b><span>STD frames</span></div>
+          <div><b id="info-ext">0</b><span>EXT frames</span></div>
+          <div><b id="parse-err">0</b><span>Parse errors</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="reports" hidden>
+      <div class="form" style="margin-top:12px">
+        <div class="pane">
+          <h2>Generate Report (HTML / PDF)</h2>
+          <label>Report Title
+            <input id="rep-title" value="Gestell CAN Analysis Report">
+          </label>
+          <label>Report Template
+            <select id="rep-template">
+              <option value="engineering" selected>Full Engineering Diagnostic</option>
+              <option value="executive">Executive Summary</option>
+              <option value="qa_validation">QA &amp; Test Validation</option>
+            </select>
+          </label>
+          <label>Custom Sections (optional override)
+            <div class="rep-sections">
+              <label class="check-row"><input type="checkbox" name="rep-sec" value="summary" checked><span>Summary</span></label>
+              <label class="check-row"><input type="checkbox" name="rep-sec" value="bus_load" checked><span>Bus Load</span></label>
+              <label class="check-row"><input type="checkbox" name="rep-sec" value="top_ids" checked><span>Top IDs</span></label>
+              <label class="check-row"><input type="checkbox" name="rep-sec" value="signals" checked><span>Signals</span></label>
+              <label class="check-row"><input type="checkbox" name="rep-sec" value="errors" checked><span>Errors</span></label>
+              <label class="check-row"><input type="checkbox" name="rep-sec" value="events" checked><span>Events</span></label>
+              <label class="check-row"><input type="checkbox" name="rep-sec" value="tests" checked><span>Tests</span></label>
+            </div>
+          </label>
+          <label>Engineering Notes
+            <input id="rep-notes" placeholder="Optional observations or test setup notes">
+          </label>
+          <div class="row" style="gap:8px;margin-top:8px">
+            <button id="rep-html-btn" type="button" class="pri">Download HTML Report</button>
+            <button id="rep-pdf-btn" type="button" class="ghost">Download PDF Report</button>
+          </div>
+        </div>
+
+        <div class="pane">
+          <h2>Create Automated Test Case</h2>
+          <label>Test Case Name
+            <input id="tc-name" placeholder="e.g. Bench RPM &amp; Zero Errors">
+          </label>
+          <label>Assertion Type
+            <select id="tc-atype">
+              <option value="MIN_FRAMES">Minimum Frames Received</option>
+              <option value="MAX_DROPPED">Max Dropped Frames</option>
+              <option value="MAX_BUS_ERRORS">Max Bus Errors</option>
+              <option value="MAX_TIMING_VIOLATIONS">Max Timing Violations</option>
+              <option value="ID_PRESENT">CAN ID Present</option>
+              <option value="SIGNAL_IN_RANGE">Signal In Range</option>
+              <option value="BUS_STATE_IS">Bus State Equals</option>
+            </select>
+          </label>
+          <div class="row" style="gap:8px">
+            <label style="flex:1">Target (ID / Signal / State)
+              <input id="tc-target" placeholder="0x123 or EngineRPM or RUNNING">
+            </label>
+            <label style="width:90px">Min
+              <input id="tc-min" type="number" step="any" value="1">
+            </label>
+            <label style="width:90px">Max
+              <input id="tc-max" type="number" step="any" value="8000">
+            </label>
+          </div>
+          <div class="row" style="gap:8px;margin-top:8px">
+            <button id="tc-add-btn" type="button" class="pri">Add Test Case</button>
+            <button id="tc-run-btn" type="button" class="pri">Run All Tests</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="row pane-head">
+          <div>
+            <h2 style="margin:0">Test Case Manager &amp; Automated Execution</h2>
+            <span id="tc-run-summary" class="hint">Click "Run All Tests" to evaluate the active session and record evidence.</span>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Assertions</th>
+              <th>Last Result</th>
+              <th>Summary / Evidence</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="tc-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="setup" hidden>
+      <div class="form" style="margin-top:12px">
+        <div class="pane">
+          <h2>CAN bus</h2>
+          <label>Bitrate
+            <select id="bitrate">
+              <option value="125000">125000</option>
+              <option value="250000">250000</option>
+              <option value="500000" selected>500000</option>
+            </select>
+          </label>
+          <label>Mode
+            <select id="mode">
+              <option value="NORMAL">NORMAL</option>
+              <option value="LISTEN_ONLY">LISTEN_ONLY</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="pane">
+          <h2>Firmware filter</h2>
+          <label>Type
+            <select id="ftype">
+              <option value="ALL">Accept all</option>
+              <option value="LIST">ID list</option>
+              <option value="RANGE">ID range</option>
+              <option value="MASK">Code and mask</option>
+            </select>
+          </label>
+          <label>Value (hex)
+            <input id="fval" placeholder="123,456 or 100-4FF or 120/7F0">
+          </label>
+          <small class="hint">Rejected frames never reach the CSV.</small>
+        </div>
+
+        <div class="pane">
+          <h2>Serial link &amp; DBC Simulator</h2>
+          <label>Baud rate
+            <select id="baud">
+              <option value="115200">115200</option>
+              <option value="460800">460800</option>
+              <option value="921600" selected>921600</option>
+            </select>
+          </label>
+          <label>Demo traffic
+            <select id="demo_rate">
+              <option value="300">Bench, 300 frames/s</option>
+              <option value="2500">Stress, 2500 frames/s</option>
+            </select>
+          </label>
+          <label>Timing jitter (ms)
+            <input id="sim_jitter_ms" type="number" min="0" max="100" step="0.5" value="0">
+          </label>
+          <label>Missing frame rate (%)
+            <input id="sim_missing_pct" type="number" min="0" max="90" step="1" value="0">
+          </label>
+          <label class="check-row">
+            <input id="sim_bus_errors" type="checkbox">
+            <span>Simulate bus errors &amp; recovery</span>
+          </label>
+        </div>
+
+        <div class="pane">
+          <h2>Display Preferences</h2>
+          <label>Frame &amp; Signal Format
+            <select id="display_mode">
+              <option value="physical">Physical (Decoded DBC &amp; Enums)</option>
+              <option value="raw">Raw Data (Hex Bytes &amp; Raw Integers)</option>
+              <option value="both">Both (Decoded Signals + Raw Hex)</option>
+            </select>
+          </label>
+          <small class="hint">Applies to Live frames, By ID, Signals table, and Frame Inspector (UI only; CSV always saves raw CAN frames).</small>
+        </div>
+      </div>
+
+      <div class="pane">
+        <h2>Commands to send</h2>
+        <pre id="cmd">No changes yet.</pre>
+        <div class="row">
+          <button id="apply" type="button" class="pri" disabled>Apply to device</button>
+          <button id="revert" type="button" class="ghost" disabled>Discard changes</button>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="row pane-head">
+          <div>
+            <h2 style="margin:0">Capture Session Manager (CSV / ASC / BLF Playback &amp; Offline)</h2>
+            <span class="hint">Import or select a capture (.csv, .asc, .blf) to replay on the timeline or analyze offline.</span>
+          </div>
+          <div class="row" style="gap:8px">
+            <input id="csv-import-input" type="file" accept=".csv,.asc,.blf" hidden>
+            <button id="csv-import-btn" type="button" class="pri">Import Capture</button>
+            <button id="refresh-captures" type="button" class="ghost">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                <polyline points="21 3 21 9 15 9"/>
+              </svg>
+              <span>Refresh list</span>
+            </button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Filename</th>
+              <th>Format</th>
+              <th>Frames</th>
+              <th>Duration</th>
+              <th>Size</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="captures-list"></tbody>
+        </table>
+      </div>
+
+      <div class="pane">
+        <div class="row pane-head">
+          <div>
+            <h2 style="margin:0">Session Comparison (Session A vs Session B)</h2>
+            <span class="hint">Compare frame counts, bus load, ID presence/cadence, and DBC signals between two captures.</span>
+          </div>
+          <div class="row" style="gap:8px">
+            <select id="sc-file-a" aria-label="Session A"><option value="">Session A...</option></select>
+            <select id="sc-file-b" aria-label="Session B"><option value="">Session B...</option></select>
+            <button id="sc-run-btn" type="button" class="pri">Compare Sessions</button>
+          </div>
+        </div>
+        <div id="sc-results" hidden>
+          <div id="sc-summary-cards" class="stats" style="padding:0;margin-bottom:12px"></div>
+          <div class="compare-grid">
+            <div>
+              <span class="insp-label">CAN ID &amp; Cadence Differences</span>
+              <div class="scroll" style="max-height:260px">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>CAN ID</th>
+                      <th>Presence</th>
+                      <th>Count (A → B)</th>
+                      <th>Period ms (A → B)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sc-id-diffs"></tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <span class="insp-label">DBC Signal Statistics Diff</span>
+              <div class="scroll" style="max-height:260px">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Signal</th>
+                      <th>Avg A</th>
+                      <th>Avg B</th>
+                      <th>Δ Avg</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sc-sig-diffs"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

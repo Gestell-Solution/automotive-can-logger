@@ -151,4 +151,4 @@ Basic statistics only: total frames, Standard vs Extended count, frame rate, and
 
 ## 🧰 Optional Service Layer
 
-A Service layer between HAL and APP (for example for storage or Wi-Fi/MQTT) is **not included** in this version. It stays undecided until a feature needs it, such as on-device SD logging. See [Design Decisions](design-decisions.md).
+A Service layer between HAL and APP is **not included** in Product V1. All logging and analysis run on the host laptop over the USB serial stream. See [Design Decisions](design-decisions.md).
